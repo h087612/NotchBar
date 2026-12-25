@@ -1,0 +1,86 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v2.1.0); leave empty to use v$(cat VERSION)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build Universal Release & Publish
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release tag and version
+        id: meta
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            INPUT_TAG="${{ inputs.tag }}"
+            TAG="${INPUT_TAG:-v$(tr -d '[:space:]' < VERSION)}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          VERSION="${TAG#v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Run unit tests
+        run: make test
+
+      - name: Build Universal Binary & package DMG/ZIP
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          make release
+          codesign --verify --strict dist/NotchBar.app
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          DMG="dist/NotchBar-${VERSION}-universal.dmg"
+          ZIP="dist/NotchBar-${VERSION}-universal.zip"
+          SUMS="dist/SHA256SUMS.txt"
+
+          NOTES_FILE="$(mktemp)"
+          cat > "$NOTES_FILE" << EOF
+          ## NotchBar ${VERSION}
+
+          Lightweight, zero-dependency native macOS 14+ menu bar utility for displays with a notch (Universal Binary: Apple Silicon + Intel).
+
+          ### Downloads
+          - \`$(basename "$DMG")\` — Drag-and-drop macOS installer disk image
+          - \`$(basename "$ZIP")\` — Compressed \`NotchBar.app\` bundle
+          - \`SHA256SUMS.txt\` — SHA-256 verification checksums
+
+          ### First Launch Note (Ad-Hoc Signed)
+          Because this open-source build is ad-hoc signed rather than notarized with a paid Developer ID, macOS Gatekeeper may quarantine the downloaded app. After copying \`NotchBar.app\` to \`/Applications\`, run:
+
+          \`\`\`bash
+          xattr -dr com.apple.quarantine /Applications/NotchBar.app
+          \`\`\`
+
+          If you are upgrading from an earlier build, quit the old version first and re-approve Accessibility access in **System Settings → Privacy & Security → Accessibility** if prompted.
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$DMG" "$ZIP" "$SUMS" --clobber
+          else
+            gh release create "$TAG" "$DMG" "$ZIP" "$SUMS" \
+              --title "NotchBar ${TAG}" \
+              --notes-file "$NOTES_FILE"
+          fi

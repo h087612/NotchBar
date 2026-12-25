@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    name: Test & Build (macOS)
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Swift & macOS toolchain
+        run: |
+          sw_vers
+          swift --version
+
+      - name: Run unit tests
+        run: make test
+
+      - name: Build native app bundle
+        run: |
+          make app
+          codesign --verify --strict dist/NotchBar.app
+
+      - name: Build Universal Binary & verify architectures
+        run: |
+          make universal
+          codesign --verify --strict dist/NotchBar.app
+          ARCHS="$(lipo -archs dist/NotchBar.app/Contents/MacOS/NotchBar)"
+          echo "Architectures: $ARCHS"
+          [[ "$ARCHS" == *"arm64"* && "$ARCHS" == *"x86_64"* ]]

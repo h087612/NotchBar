@@ -9,7 +9,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/h087612/NotchBar/actions/workflows/ci.yml"><img src="https://github.com/h087612/NotchBar/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://github.com/h087612/NotchBar/releases/latest"><img src="https://img.shields.io/github/v/release/h087612/NotchBar?color=2b7de9&label=Release" alt="Latest Release" /></a>
   <img src="https://img.shields.io/badge/macOS-14.0%2B-000000?logo=apple&logoColor=white" alt="macOS 14.0+" />
   <img src="https://img.shields.io/badge/Swift-5.9%2B-F05138?logo=swift&logoColor=white" alt="Swift 5.9+" />
